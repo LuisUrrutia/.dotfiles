@@ -19,6 +19,10 @@ def main():
     args = parser.parse_args()
     config.check()
     if sys.platform == "darwin":
+        if args.action == "upgrade":
+            import managed_apps
+
+            managed_apps.refresh()
         version = json.loads(
             download("https://formulae.brew.sh/api/cask/macfuse.json")
         )["version"]

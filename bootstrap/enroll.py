@@ -625,6 +625,38 @@ def repair_restore_binary_import():
     print("Updated preference restore to import binary plists.", flush=True)
 
 
+def repair_managed_app_detection():
+    repairs = {
+        "sync.py": (
+            "    config.check()\n    fingerprint = setup_hash()\n",
+            "    config.check()\n    import managed_apps\n\n"
+            "    managed_apps.refresh()\n    fingerprint = setup_hash()\n",
+        ),
+        "packages.py": (
+            '    if sys.platform == "darwin":\n        version = json.loads(\n',
+            '    if sys.platform == "darwin":\n'
+            '        if args.action == "upgrade":\n'
+            "            import managed_apps\n\n"
+            "            managed_apps.refresh()\n"
+            "        version = json.loads(\n",
+        ),
+    }
+    for name, (previous, replacement) in repairs.items():
+        path = ROOT / "conf.d/setup" / name
+        regular_parents(path)
+        if path.is_symlink():
+            raise RuntimeError(f"Refusing symlink: {path}")
+        before = path.read_text()
+        if previous not in before:
+            continue
+        if before.count(previous) != 1:
+            raise RuntimeError(f"Cannot safely enable managed-app detection: {path}")
+        after = before.replace(previous, replacement, 1)
+        compile(after, str(path), "exec")
+        atomic(path, after, path.stat().st_mode & 0o777)
+        print(f"Enabled managed-app detection in {name}.", flush=True)
+
+
 def git_settings(record):
     identity = record.get("git", {})
     default = identity.get("default", {})
@@ -803,6 +835,8 @@ def enroll(args):
         repair_supercmd_schema()
         repair_restore_quit()
         repair_restore_binary_import()
+        if sys.platform == "darwin":
+            repair_managed_app_detection()
     if sys.platform == "darwin":
         with lock():
             repair_screen_lock_check()

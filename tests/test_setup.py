@@ -8,6 +8,7 @@ import pty
 import select
 import shutil
 import signal
+import sqlite3
 import ssl
 import subprocess
 import sys
@@ -839,6 +840,62 @@ INSTALLER_POLICY = "local"
 
         self.assertEqual((machine.home / "shared.txt").read_text(), "initial\n")
         self.assertIn("applied", json.loads(state.read_text()))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS casks and SQLite CLI")
+    def test_detected_it_apps_are_excluded_from_mise_packages(self):
+        machine = Machine(self.root, "managed-apps")
+        machine.minimal()
+        machine.write("miserc.toml", (REPO / "miserc.toml").read_text())
+        machine.write("conf.d/setup/mise.macos.toml", "")
+        machine.encryption()
+        machine.write(
+            "conf.d/apps/mise.macos.toml",
+            '[bootstrap.packages]\n"brew-cask:zoom" = { os = "macos" }\n'
+            '"brew-cask:slack" = { os = "macos" }\n'
+            '"brew-cask:figma" = { os = "macos" }\n',
+        )
+        manual = machine.write(
+            "conf.d/managed-apps/mise.macos.local.toml",
+            '[bootstrap.packages]\n"brew-cask:figma" = { env = "manual-exclusion" }\n',
+        )
+        database = machine.home / "state.db"
+        with sqlite3.connect(database) as connection:
+            connection.execute("CREATE TABLE prebuilt_apps (app_name TEXT)")
+            connection.executemany(
+                "INSERT INTO prebuilt_apps VALUES (?)",
+                [(" Slack ",), ("Unknown App",), (None,)],
+            )
+        zoom = machine.home / "Zoom.plist"
+        zoom.write_bytes(plistlib.dumps({"ZITPackage": True}))
+        before = database.read_bytes()
+        fixture = (
+            "from pathlib import Path\nimport managed_apps\n"
+            "managed_apps.ADDIGY = Path.home() / 'state.db'\n"
+            "managed_apps.ZOOM = Path.home() / 'Zoom.plist'\n"
+        )
+
+        machine.python(fixture + "import sync; sync.apply_setup(force=True)")
+        status = machine.mise("bootstrap", "packages", "status").stdout
+
+        for excluded in ("zoom", "slack", "figma"):
+            self.assertNotIn(excluded, status)
+        override = machine.config / "conf.d/managed-apps-detected/mise.macos.local.toml"
+        self.assertEqual(
+            set(tomllib.loads(override.read_text())["bootstrap"]["packages"]),
+            {"brew-cask:zoom", "brew-cask:slack"},
+        )
+        self.assertEqual(database.read_bytes(), before)
+
+        with sqlite3.connect(database) as connection:
+            connection.execute("DELETE FROM prebuilt_apps")
+            connection.execute("INSERT INTO prebuilt_apps VALUES ('Zoom Workplace')")
+        zoom.write_bytes(plistlib.dumps({"ZITPackage": False}))
+        machine.python(fixture + "managed_apps.refresh()")
+        self.assertEqual(
+            set(tomllib.loads(override.read_text())["bootstrap"]["packages"]),
+            {"brew-cask:zoom"},
+        )
+        self.assertTrue(manual.is_file())
 
     def test_bootstrap_parallelism_and_final_installer(self):
         machine = Machine(self.root, "autofirma-order")

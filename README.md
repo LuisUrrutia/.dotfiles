@@ -307,10 +307,19 @@ explicit removal. No task runs global package pruning.
 
 ### Apps managed by IT on a Mac
 
-Before enrolling a managed Mac or retrying setup, add the casks that IT manages
-on that Mac to `~/.config/mise/conf.d/managed-apps/mise.macos.local.toml`.
-Create the `managed-apps` directory if needed. For a Mac where IT manages both
-Zoom and Slack, use this fragment:
+Setup and routine package upgrades read Addigy's local Prebuilt Apps database
+when available. Mise skips matching casks from the common macOS app manifest.
+It also skips Zoom when the installed app uses Zoom's IT edition. The detection
+uses the local Mac, so it needs no Addigy account or API key. Setup can use an
+existing sudo session to read Addigy's database if needed. Detection never asks
+for a password of its own.
+
+If this Mac was enrolled before detection was added, rerun `./install.sh --recover`
+from the updated public checkout to enable it.
+
+For apps outside that detection, add their casks to
+`~/.config/mise/conf.d/managed-apps/mise.macos.local.toml` on that Mac. Create the
+`managed-apps` directory if needed. For example:
 
 ```toml
 [bootstrap.packages]
@@ -321,9 +330,9 @@ Zoom and Slack, use this fragment:
 Leave those environments inactive in `miserc.local.toml`. Mise filters these
 casks out of setup and routine updates, so the existing apps stay installed.
 For other apps, use their exact cask keys from `conf.d` and an inactive
-environment for each. The `.local.toml` fragment stays on this Mac.
+environment for each. The manual and generated overrides stay on this Mac.
 
-Continue with `mise -C ~ run config apply` on an enrolled Mac.
+Apply manual exclusions with `mise -C ~ run config apply` on an enrolled Mac.
 
 ## Configure Git identities
 

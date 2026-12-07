@@ -242,6 +242,9 @@ def apply_setup(force=False, automatic=False):
     history_ready()
     edits.capture()
     config.check()
+    import managed_apps
+
+    managed_apps.refresh()
     fingerprint = setup_hash()
     state = read_state("apply")
     if force or state.get("applied") != fingerprint:
