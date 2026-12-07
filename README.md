@@ -305,6 +305,26 @@ list empty. Removing a selection stops management without uninstalling packages
 or deleting app data. Review `mise bootstrap unapply <module> --dry-run` before
 explicit removal. No task runs global package pruning.
 
+### Apps managed by IT on a Mac
+
+Before enrolling a managed Mac or retrying setup, add the casks that IT manages
+on that Mac to `~/.config/mise/conf.d/managed-apps/mise.macos.local.toml`.
+Create the `managed-apps` directory if needed. For a Mac where IT manages both
+Zoom and Slack, use this fragment:
+
+```toml
+[bootstrap.packages]
+"brew-cask:zoom" = { env = "manage-zoom-with-mise" }
+"brew-cask:slack" = { env = "manage-slack-with-mise" }
+```
+
+Leave those environments inactive in `miserc.local.toml`. Mise filters these
+casks out of setup and routine updates, so the existing apps stay installed.
+For other apps, use their exact cask keys from `conf.d` and an inactive
+environment for each. The `.local.toml` fragment stays on this Mac.
+
+Continue with `mise -C ~ run config apply` on an enrolled Mac.
+
 ## Configure Git identities
 
 Public records and local `--record` inputs use this shape:
