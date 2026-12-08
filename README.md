@@ -241,7 +241,7 @@ wanted optional apps. On Ubuntu, retain the old `--machine` ID if needed.
 Recovery preserves an existing differing snapshot; resolve that conflict before
 retrying. It never applies another machine's hardware-bound settings.
 
-Thaw, LinearMouse, SuperCmd, SoundSource, Loopback, and Audio Hijack have explicit
+Thaw, LinearMouse, SoundSource, Loopback, and Audio Hijack have explicit
 allowlists. OBS also captures general settings, profiles, scene collections, and
 INI/JSON plugin settings from `~/Library/Application Support/obs-studio`, including
 streaming credentials and WebSocket passwords. The encrypted `obs-studio.plist`
@@ -257,11 +257,12 @@ before entering history. Enrollment creates an encrypted policy marker before
 the first checkpoint, even when no app settings exist. Older public commits still
 contain the former plaintext Thaw plist; encryption does not rewrite that history.
 
-Preferences use `defaults export/import`; live CFPreferences plists are never
-symlinked. SuperCmd's allowlisted settings are shared. Display/device layouts and
-audio routing use `private/preferences/machines/<stable-id>/`: they travel for
-recovery but restore only on that machine. Outside the explicit OBS credential
-exception, licenses, tokens, AI credentials,
+Preferences use `defaults export/import` with regular live CFPreferences plists.
+Display/device layouts and audio routing use
+`private/preferences/machines/<stable-id>/` and restore only on that machine.
+Encrypted archives can retain snapshots from retired apps. Those snapshots are
+validated during backup verification and skipped when staging preferences to restore.
+Outside the explicit OBS credential exception, licenses, tokens, AI credentials,
 recordings, clipboard databases, caches, and recent-item history are excluded.
 
 Capture and restore validate owned key types, companion-file structure, and
@@ -401,7 +402,8 @@ Homebrew. MozJPEG uses this backend on both platforms, including a Linux bottle,
 and its commands take precedence over distro libjpeg tools.
 
 On macOS, a native pre-packages hook installs mise-managed Ruby before evaluating
-third-party casks such as SuperCmd. Ruby follows the three-day release cooldown.
+third-party casks. Ruby follows the three-day release cooldown. Tinycast uses the
+stable cask on Apple silicon and requires macOS 26 or later.
 
 `conf.d/cli` includes Linux jq, eza, fzf, and zoxide. CocoaPods is macOS-only by
 choice. remindctl (Apple Reminders), mas (Mac App Store), and Mole (macOS maintenance)

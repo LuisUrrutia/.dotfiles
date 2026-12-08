@@ -1751,11 +1751,12 @@ preferences.restore([entry])
 assert json.loads((HOME/'.config/linearmouse/linearmouse.json').read_text()) == {'schemes':[{'name':None}]}
 """)
         shutil.copytree(REPO / "conf.d/audio", machine.config / "conf.d/audio")
+        shutil.copytree(REPO / "conf.d/supercmd", machine.config / "conf.d/supercmd")
         machine.write("miserc.local.toml", 'env=["loopback"]\n')
         machine.python("""import preferences, plistlib
 from runtime import HOME, ROOT
 applications = HOME/'Applications'
-for name, version in [('Loopback', '2.4'), ('SoundSource', '6.1')]:
+for name, version in [('Loopback', '2.4'), ('SoundSource', '6.1'), ('SuperCmd', '1.0')]:
     bundle = applications/(name+'.app')/'Contents/Info.plist'
     bundle.parent.mkdir(parents=True)
     bundle.write_bytes(plistlib.dumps({'CFBundleShortVersionString':version}))
@@ -1868,9 +1869,16 @@ assert read_state('preferences')['resume']['snapshot'] == preferences.fingerprin
             "scope": "shared",
             "files": {"~/shared.plist": {"type": "dict", "fields": {"layout": "list"}}},
         }
+        retired = {
+            **shared,
+            "name": "retired-app",
+            "files": {
+                "~/retired.plist": {"type": "dict", "fields": {"layout": "list"}}
+            },
+        }
         obs = json.loads((REPO / "conf.d/media/preferences.obs.json").read_text())
         obs["name"] = "obs"
-        for entry in (definition, shared, obs):
+        for entry in (definition, shared, obs, retired):
             folder = public / "conf.d" / entry["name"]
             folder.mkdir()
             (folder / "preferences.json").write_text(json.dumps(entry))
@@ -1889,6 +1897,7 @@ assert read_state('preferences')['resume']['snapshot'] == preferences.fingerprin
         target.write_bytes(plistlib.dumps(value))
         (old.home / "app.plist").symlink_to(target)
         (old.home / "shared.plist").write_bytes(plistlib.dumps(value))
+        (old.home / "retired.plist").write_bytes(plistlib.dumps(value))
         obs_files = {
             "global.ini": b"[General]\nName=Fixture\n",
             "user.ini": b"[Auth]\nRefreshToken=synthetic-obs-token\n",
@@ -1923,14 +1932,25 @@ assert read_state('preferences')['resume']['snapshot'] == preferences.fingerprin
             + ")",
         )
         self.assertEqual(code, 0, output)
-        capture = (
+        capture_prefix = (
             "import sys; sys.path.insert(0, "
             + repr(str(public / "bootstrap"))
             + "); import backup, preferences; preferences.definitions=lambda **kwargs: "
-            + repr([definition, shared, obs])
-            + "; backup.main()"
         )
-        captured = old.run(sys.executable, "-c", capture, "capture")
+        captured = old.run(
+            sys.executable,
+            "-c",
+            capture_prefix
+            + repr([definition, shared, obs, retired])
+            + "; backup.main()",
+            "capture",
+        )
+        self.assertIn("retired.plist", captured.stdout)
+        shared_archive = public / "backups/preferences/shared.plist.age"
+        shared_ciphertext = shared_archive.read_bytes()
+        retired_schema = public / "conf.d/retired-app/preferences.json"
+        retired_schema.write_text(json.dumps({**retired, "retired": True}))
+        capture = capture_prefix + repr([definition, shared, obs]) + "; backup.main()"
         archive = public / "backups/preferences/before.plist.age"
         ciphertext = archive.read_bytes()
         self.assertNotIn(b"private-display-routing", ciphertext)
@@ -1970,6 +1990,7 @@ assert read_state('preferences')['resume']['snapshot'] == preferences.fingerprin
         (old.config / "age.saved").rename(key)
         retried = old.run(sys.executable, "-c", capture, "capture", "--daily")
         self.assertIn("unchanged", retried.stdout)
+        self.assertEqual(shared_archive.read_bytes(), shared_ciphertext)
         self.assertEqual(json.loads(stamp.read_text()), successful)
         (old.config / "age.txt").unlink()
         code, output = old.password_command(command, "verify")
@@ -2050,6 +2071,9 @@ assert read_state('preferences')['resume']['snapshot'] == preferences.fingerprin
             (
                 fresh.config / "private/preferences/shared/shared-app/shared.plist"
             ).is_file()
+        )
+        self.assertFalse(
+            (fresh.config / "private/preferences/shared/retired-app").exists()
         )
         self.assertFalse((fresh.home / "app.plist").exists())
         self.assertEqual((fresh.config / "age.txt").stat().st_mode & 0o777, 0o600)

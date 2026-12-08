@@ -109,6 +109,8 @@ def definitions(applications=Path("/Applications"), *, root=ROOT, all_installed=
     choices = selected()
     result = []
     for definition in catalog(root):
+        if definition.get("retired"):
+            continue
         name = definition["name"]
         if definition.get("optional") and name not in choices and not all_installed:
             continue

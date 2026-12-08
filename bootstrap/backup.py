@@ -260,6 +260,8 @@ def recover(repository, identifier):
         data = read_archive(path, key, scope, definitions)
         for name, entry in data["apps"].items():
             definition = known[name]
+            if definition.get("retired"):
+                continue
             incoming = preferences.snapshots(definition)
             if incoming and incoming != entry["files"]:
                 raise RuntimeError(

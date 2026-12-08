@@ -27,7 +27,7 @@ checks need a Mac outside this VM. See the measured results and limitations in
    Complete AutoFirma's prepared vendor installer when its task requests it,
    then rerun setup and verify its receipt and application. Its installation
    requires GUI interaction; do not suppress the vendor's dialogs.
-3. Launch Fish, Ghostty, Neovim, tmux, editors, OrbStack, and common GUI apps.
+3. Launch Fish, Ghostty, Neovim, tmux, editors, OrbStack, Tinycast, and common GUI apps.
    Check Fisher completions/bindings, plugin restoration, Docker plugins, file
    associations, and Git identity/signing in normal repositories and worktrees.
    Verify public font and plugin downloads over HTTPS without GitHub credentials.
@@ -41,7 +41,7 @@ checks need a Mac outside this VM. See the measured results and limitations in
    `mise -C ~ run update --ignore-schedule`. Check app launches and privacy
    grants again. Bundle replacement can reset TCC grants. Check macFUSE/sshfs,
    VPN/security apps, third-party taps, OBS plugin, and audio tools individually.
-7. Change one setting in each enabled captured app: Thaw, LinearMouse, SuperCmd,
+7. Change one setting in each enabled captured app: Thaw, LinearMouse,
    SoundSource, Loopback, Audio Hijack. Capture, inspect ciphertext in history,
    close the app and its writers, restore, and reopen. Check actual device,
    session, preset, and layout behavior. Confirm no recording or script starts

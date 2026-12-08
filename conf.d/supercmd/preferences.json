@@ -2,6 +2,7 @@
   "application": "SuperCmd",
   "domain": "com.supercmd.SuperCmd",
   "scope": "shared",
+  "retired": true,
   "keys": {
     "AliasStore.aliases": "dict",
     "settings.appleShortcuts.disabledIDs": "list",
