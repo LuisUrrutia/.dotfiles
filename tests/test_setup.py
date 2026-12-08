@@ -630,12 +630,26 @@ INSTALLER_POLICY = "local"
         )
         machine.run("git", "init", "-q", checkout)
         machine.run("git", "-C", checkout, "add", "conf.d", "tasks")
-        task = machine.write("tasks/config", "#!/bin/bash\n#MISE raw=true\nexit 0\n")
+        task = machine.write(
+            "tasks/config", "#!/bin/bash\n#MISE raw=true\nsleep 0.25\n"
+        )
         task.chmod(0o755)
         invocation = (
             "import runpy, sys; sys.platform = 'linux'; sys.argv = "
             + repr([str(checkout / "bootstrap/enroll.py"), "--machine", "downloads"])
-            + "; runpy.run_path(sys.argv[0], run_name='__main__')"
+            + """
+import runtime
+
+mise = runtime.mise
+
+def short_default(*args, **kwargs):
+    if args == ("run", "config", "apply"):
+        kwargs.setdefault("timeout", 0.1)
+    return mise(*args, **kwargs)
+
+runtime.mise = short_default
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
         )
 
         machine.python(invocation)

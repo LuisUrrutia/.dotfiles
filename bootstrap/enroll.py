@@ -855,7 +855,8 @@ def enroll(args):
         git_origin(args.origin)
         mise("dot", "save")
         mise("dot", "origin", "set", args.origin, "--sync", "manual", "--yes")
-    mise("run", "config", "apply")
+    # Apply owns the bootstrap deadline, including its interactive installers.
+    mise("run", "config", "apply", timeout=None)
 
 
 def main():
