@@ -81,6 +81,22 @@ def main():
         )
         step("dotnet-lts", [[MISE, "run", "setup:dotnet-lts"]])
         step(
+            "android-sdk",
+            [
+                [
+                    MISE,
+                    "exec",
+                    "java@lts",
+                    "python@3",
+                    "--",
+                    "python3",
+                    ROOT / "conf.d/android/setup.py",
+                    "--update",
+                ]
+            ],
+            86400,
+        )
+        step(
             "packages",
             [
                 [sys.executable, ROOT / "conf.d/setup/packages.py", "upgrade"],

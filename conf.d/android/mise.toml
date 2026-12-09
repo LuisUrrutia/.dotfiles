@@ -1,0 +1,2 @@
+[tasks."setup:android"]
+run = 'python3 "$HOME/.config/mise/conf.d/android/setup.py"'

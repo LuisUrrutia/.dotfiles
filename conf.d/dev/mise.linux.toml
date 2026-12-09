@@ -1,6 +1,4 @@
 [bootstrap.packages]
-"apt:adb" = "latest"
-"apt:fastboot" = "latest"
 "apt:libegl1" = "latest"
 "apt:libfuse2t64" = "latest"
 "apt:libgles2" = "latest"

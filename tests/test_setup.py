@@ -2520,6 +2520,95 @@ with lock():
         self.assertNotEqual(rejected.returncode, 0)
         self.assertIn("process_type", rejected.stderr)
 
+    def test_android_sdk_setup(self):
+        machine = Machine(self.root, "android")
+        machine.minimal()
+        machine.python(
+            """import hashlib, io, os, runpy, stat, zipfile
+from pathlib import Path
+
+module = runpy.run_path("""
+            + repr(str(REPO / "conf.d/android/setup.py"))
+            + """)
+archive_buf = io.BytesIO()
+with zipfile.ZipFile(archive_buf, 'w') as zf:
+    info = zipfile.ZipInfo('cmdline-tools/bin/sdkmanager')
+    info.external_attr = (stat.S_IFREG | 0o755) << 16
+    zf.writestr(info, '#!/bin/sh\\nexit 0\\n')
+    zf.writestr('cmdline-tools/source.properties', 'Pkg.Revision=24.0\\n')
+archive_bytes = archive_buf.getvalue()
+sha1 = hashlib.sha1(archive_bytes).hexdigest()
+
+xml = f'''<?xml version="1.0" encoding="UTF-8"?>
+<sdk:sdk-repository xmlns:sdk="http://schemas.android.com/sdk/android/repo/repository2/03">
+  <remotePackage path="cmdline-tools;latest">
+    <archives>
+      <archive>
+        <complete><checksum type="sha1">{sha1}</checksum><url>commandlinetools-mac_arm64-test.zip</url></complete>
+        <host-os>macosx</host-os><host-arch>aarch64</host-arch>
+      </archive>
+      <archive>
+        <complete><checksum type="sha1">{sha1}</checksum><url>commandlinetools-linux-test.zip</url></complete>
+        <host-os>linux</host-os>
+      </archive>
+    </archives>
+  </remotePackage>
+</sdk:sdk-repository>
+'''.encode()
+
+mac_url, mac_sha = module['cmdline_tools_archive'](xml, system='Darwin', machine='arm64')
+assert mac_url.endswith('commandlinetools-mac_arm64-test.zip') and mac_sha == sha1
+lin_url, lin_sha = module['cmdline_tools_archive'](xml, system='Linux', machine='aarch64')
+assert lin_url.endswith('commandlinetools-linux-test.zip') and lin_sha == sha1
+assert module['required_packages']('Darwin', 'arm64') != []
+assert module['required_packages']('Linux', 'x86_64') != []
+assert module['required_packages']('Linux', 'aarch64') == []
+
+fetches = []
+def fake_fetch(url, *, timeout=30):
+    fetches.append(url)
+    return xml if url.endswith('.xml') else archive_bytes
+
+calls = []
+def fake_runner(sdkmanager, root, *args):
+    calls.append((sdkmanager, root, args))
+    if '--install' in args:
+        for pkg in args[args.index('--install') + 1:]:
+            if pkg == 'platform-tools':
+                (root / 'platform-tools').mkdir(parents=True, exist_ok=True)
+                (root / 'platform-tools/adb').write_text('')
+            elif pkg == 'emulator':
+                (root / 'emulator').mkdir(parents=True, exist_ok=True)
+                (root / 'emulator/emulator').write_text('')
+    if '--licenses' in args:
+        (root / 'licenses').mkdir(parents=True, exist_ok=True)
+
+sdk = Path(os.environ['HOME']) / 'Library/Android/sdk'
+module['ensure_sdk'](root=sdk, fetch=fake_fetch, runner=fake_runner)
+sdkmanager = sdk / 'cmdline-tools/latest/bin/sdkmanager'
+assert sdkmanager.is_file() and os.access(sdkmanager, os.X_OK)
+assert len(fetches) == 2
+assert any('--licenses' in c[2] for c in calls)
+
+calls.clear()
+fetches.clear()
+module['ensure_sdk'](root=sdk, fetch=fake_fetch, runner=fake_runner)
+assert fetches == [] and calls == []
+
+module['ensure_sdk'](root=sdk, update=True, fetch=fake_fetch, runner=fake_runner)
+assert any(c[2] == ('--update',) for c in calls)
+assert any(c[2] == ('--licenses',) for c in calls)
+
+link_sdk = Path(os.environ['HOME']) / 'linked-sdk'
+link_sdk.symlink_to(sdk)
+try:
+    module['ensure_sdk'](root=link_sdk, fetch=fake_fetch, runner=fake_runner)
+    raise AssertionError('symlink sdk root should be refused')
+except RuntimeError:
+    pass
+"""
+        )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
